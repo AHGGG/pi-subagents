@@ -319,8 +319,9 @@ describe("agent-runner final output capture", () => {
       builtin?: boolean;
       replaceable?: boolean;
     }>;
-    expect(factories.map((f) => f.name)).toEqual(["codemode", "tool-search", "mcp"]);
-    for (const f of factories) {
+    expect(factories.filter(f => f.builtin).map((f) => f.name)).toEqual(["codemode", "tool-search", "mcp"]);
+    expect(factories).toContainEqual(expect.objectContaining({ name: "pi-subagents-provider-speed", hidden: true }));
+    for (const f of factories.filter(f => f.builtin)) {
       expect(f).toMatchObject({ builtin: true, replaceable: true });
       expect(typeof f.factory).toBe("function");
     }

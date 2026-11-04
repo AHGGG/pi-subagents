@@ -4,6 +4,7 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-ai";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { ProviderSpeed } from "./provider-speed.js";
 import type { LifetimeUsage } from "./usage.js";
 import type { WorktreeCleanupResult } from "./worktree.js";
 
@@ -308,6 +309,9 @@ export interface AgentRecord {
 export type EffectiveThinkingLevel = ThinkingLevel | "off";
 
 export interface AgentInvocation {
+  /** Most recent request's effective and requested provider speed policy. */
+  speed?: ProviderSpeed;
+  requestedSpeed?: ProviderSpeed;
   /** Short display name for tight rows, e.g. "haiku 4.5". Always set once known. */
   modelName?: string;
   /** Canonical `provider/id`, for surfaces with room to disambiguate providers. */

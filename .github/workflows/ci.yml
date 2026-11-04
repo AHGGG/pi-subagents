@@ -24,9 +24,9 @@ jobs:
       - run: npm run build
       - run: npm run test:e2e
 
-  # The lockfile and build job test the minimum supported Pi (1.1.0).
+  # The lockfile and build job test Pi 1.5.0, including provider speed hooks.
   # Host-provided packages use "*" peers as required by Pi's extension loader.
-  # A separate floor job would duplicate build until the development pin moves.
+  # The documented minimum remains 1.1.0; speed-specific coverage uses 1.5.0.
   # Newer Pi versions are a canary, not an implicit compatibility guarantee.
   compat-latest-pi:
     runs-on: ubuntu-latest

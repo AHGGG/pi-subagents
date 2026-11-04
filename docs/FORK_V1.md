@@ -6,7 +6,9 @@ Synced through upstream master `ca93a52`, including changes after upstream 0.22.
 See [merge decisions](UPSTREAM_SYNC.md) for the imported changes and
 [hardening behavior](HARDENING.md) for retained saved-result recovery and lifecycle guarantees.
 Requires Pi **1.1.0 or newer**; development dependencies and the required CI baseline
-are pinned to 1.1.0. Host-provided runtime packages use `"*"` peers for Pi's loader
+are pinned to 1.5.0. Provider speed inheritance is tested on Pi 1.5.0;
+see [provider speed inheritance](../README.md#openai-provider-speed-inheritance).
+Host-provided runtime packages use `"*"` peers for Pi's loader
 contract, so the peer range does not enforce that minimum.
 This is a Git-installed personal fork, not a published npm package.
 

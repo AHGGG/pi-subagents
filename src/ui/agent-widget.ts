@@ -214,6 +214,8 @@ export function buildInvocationTags(
     value && requested && requested !== value ? `${value} (asked ${requested})` : value;
   const thinking = asked(invocation.thinking, invocation.requestedThinking);
   if (thinking) tags.push(`thinking: ${thinking}`);
+  const speed = asked(invocation.speed, invocation.requestedSpeed);
+  if (speed) tags.push(`speed: ${speed}`);
   if (invocation.isolated) tags.push("isolated");
   if (invocation.isolation === "worktree") tags.push("worktree");
   if (invocation.inheritContext) tags.push("inherit context");
@@ -481,6 +483,8 @@ export class AgentWidget {
         if (modelName) parts.push(modelName);
         const thinkingTag = tags.find(tag => tag.startsWith("thinking: "));
         if (thinkingTag) parts.push(thinkingTag);
+        const speedTag = tags.find(tag => tag.startsWith("speed: "));
+        if (speedTag) parts.push(speedTag);
       }
       if (bg) parts.push(formatTurns(bg.turnCount, bg.maxTurns));
       if (toolUses > 0) parts.push(`${toolUses} tool use${toolUses === 1 ? "" : "s"}`);

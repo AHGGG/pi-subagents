@@ -29,6 +29,7 @@ import { detectEnv } from "./env.js";
 import { buildMemoryBlock, buildReadOnlyMemoryBlock } from "./memory.js";
 import { createNestedSubagentTools, getMaxSubagentDepth, type NestedAgentManager } from "./nested-tools.js";
 import { buildAgentPrompt, type PromptExtras } from "./prompts.js";
+import { CHILD_SPEED_EXTENSION_NAME, type ChildSpeedSelection, createChildSpeedExtension } from "./provider-speed.js";
 import { preloadSkills } from "./skill-loader.js";
 import { createStructuredCapture, createStructuredOutputTool, structuredRetryPrompt } from "./structured-output.js";
 import type { SubagentType, ThinkingLevel } from "./types.js";
@@ -518,6 +519,8 @@ export interface RunOptions {
   /** Called on streaming text deltas from the assistant response. */
   onTextDelta?: (delta: string, fullText: string) => void;
   onSessionCreated?: (session: AgentSession) => void;
+  /** Request-time speed policy, also refreshed by resumed turns. */
+  onSpeedChange?: (selection: ChildSpeedSelection | undefined) => void;
   /** Called at the end of each agentic turn with the cumulative count. */
   onTurnEnd?: (turnCount: number) => void;
   /**
@@ -734,6 +737,10 @@ function resolveConfiguredSessionDir(sessionDir: string | undefined, cwd: string
   return resolve(cwd, sessionDir);
 }
 
+// Keep policy errors visible even though Pi catches extension-hook exceptions.
+// Weak ownership follows the session, including resume, without retaining it.
+const speedErrors = new WeakMap<AgentSession, { error?: Error }>();
+
 export async function runAgent(
   ctx: ExtensionContext,
   type: SubagentType,
@@ -867,7 +874,7 @@ export async function runAgent(
           return {
             ...base,
             extensions: base.extensions.filter((e) => {
-              if (e.path === `<inline:${SCOPE_GATE_NAME}>`) return true; // ours, not the agent's
+              if (e.path === `<inline:${SCOPE_GATE_NAME}>` || e.path === `<inline:${CHILD_SPEED_EXTENSION_NAME}>`) return true;
               const canons = extensionCanonicalNames(e.path);
               if (canons.some((n) => excludeNames.has(n))) return false; // exclude wins
               return loadAll || canons.some((n) => keepNames.has(n));
@@ -893,6 +900,7 @@ export async function runAgent(
           isProjectTrusted: () => false,
         });
   const nestedCallGate: NestedCallGate = {};
+  const speedState: { error?: Error } = {};
 
   const loader = new DefaultResourceLoader({
     settingsManager,
@@ -902,6 +910,7 @@ export async function runAgent(
     // allowlist filters them like any other extension. pi's `llama.cpp` built-in is
     // CLI-only (not exported). Fresh factories per spawn: MCP state lives in the closure.
     extensionFactories: [
+      createChildSpeedExtension(options.onSpeedChange, error => { speedState.error = error; }),
       { name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
       { name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
       { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
@@ -1175,6 +1184,7 @@ export async function runAgent(
   }
 
   const { session } = await runInChildSessionContext(() => createAgentSession(sessionOpts));
+  speedErrors.set(session, speedState);
 
   const baseSessionName = agentConfig?.name ?? type;
   session.setSessionName(
@@ -1244,7 +1254,7 @@ export async function runAgent(
     // the abort forwarding are still live: torn down first, a retry would be
     // unkillable.
     if (structuredCapture !== undefined && structuredCapture.json === undefined
-      && !run.aborted && options.signal?.aborted !== true) {
+      && !speedState.error && !run.aborted && options.signal?.aborted !== true) {
       structuredRetried = true;
       await session.prompt(structuredRetryPrompt(structuredCapture));
     }
@@ -1268,7 +1278,7 @@ export async function runAgent(
     session,
     aborted: run.aborted,
     steered: run.steered,
-    failure: finalTurnError(session, startLen) ?? structuredFailure,
+    failure: speedState.error?.message ?? finalTurnError(session, startLen) ?? structuredFailure,
     ...(structuredCapture?.json !== undefined ? { structuredJson: structuredCapture.json } : {}),
     ...(structuredRetried ? { structuredRetried } : {}),
   };
@@ -1288,6 +1298,8 @@ export async function resumeAgent(
     type: SubagentType;
   },
 ): Promise<{ text: string; failure?: string } & Pick<RunResult, "aborted" | "steered">> {
+  const speedState = speedErrors.get(session);
+  if (speedState) speedState.error = undefined;
   // Boundary for the history fallback: the session already holds prior turns,
   // so only assistant text produced by THIS resume prompt counts as its output
   // — a failed resume must not surface the previous turn's answer (#144).
@@ -1307,7 +1319,7 @@ export async function resumeAgent(
 
   return {
     text: collector.getText().trim() || getLastAssistantText(session, startLen),
-    failure: finalTurnError(session, startLen),
+    failure: speedState?.error?.message ?? finalTurnError(session, startLen),
     aborted: run.aborted,
     steered: run.steered,
   };

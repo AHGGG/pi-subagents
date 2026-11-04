@@ -66,6 +66,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { runInChildSessionContext } from "./child-context.js";
 import { agentMentionReminder } from "./mention.js";
+import { createChildSpeedExtension } from "./provider-speed.js";
 import type { SubagentType } from "./types.js";
 
 export interface MentionCloneOptions {
@@ -96,6 +97,7 @@ export async function runMentionClone(opts: MentionCloneOptions): Promise<Mentio
   const { ctx, type, message, agentTool } = opts;
 
   let spawned = false;
+  let speedError: Error | undefined;
   const cloneAgentTool: ToolDefinition = {
     ...agentTool,
     execute: (_cloneToolCallId, params, signal, onUpdate, _cloneCtx) => {
@@ -155,7 +157,7 @@ export async function runMentionClone(opts: MentionCloneOptions): Promise<Mentio
       // The parent's rendered prompt already contains that section. The public
       // per-run override projects the exact live text while Pi still derives
       // and enforces this clone's Agent-only tool declaration.
-      extensionFactories: [pi => {
+      extensionFactories: [createChildSpeedExtension(undefined, error => { speedError = error; }), pi => {
         pi.on("before_agent_start", () => systemPrompt ? { systemPrompt } : undefined);
       }],
     });
@@ -191,6 +193,7 @@ export async function runMentionClone(opts: MentionCloneOptions): Promise<Mentio
     // User text first, reminder after — the order Claude Code's attachment
     // renderer produces, where the reminder trails the message it is about.
     await session.prompt(`${message}\n\n${agentMentionReminder(type)}`);
+    if (speedError) return { spawned, error: speedError.message };
   } catch (err) {
     return { spawned, error: err instanceof Error ? err.message : String(err) };
   } finally {

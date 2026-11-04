@@ -90,7 +90,7 @@ Or load directly for development:
 pi -e ./src/index.ts
 ```
 
-Requires pi **1.1.0 or newer**. The `@handle` conversation clone uses pi's session-entry and resource-loader APIs; the observer and built-in extension support also target pi 1.1.0. Development dependencies and the required CI baseline are pinned to 1.1.0. Host-provided runtime packages use `"*"` peer ranges to follow pi's extension-loader contract, so those ranges do not enforce the supported minimum. Upgrade pi before updating this fork from a 0.87 installation.
+Requires pi **1.1.0 or newer**. The `@handle` conversation clone uses pi's session-entry and resource-loader APIs; the observer and built-in extension support also target pi 1.1.0. Development dependencies and the required CI baseline are pinned to 1.5.0; provider speed is tested on Pi 1.5.0. Host-provided runtime packages use `"*"` peer ranges to follow pi's extension-loader contract, so those ranges do not enforce the supported minimum. Upgrade pi before updating this fork from a 0.87 installation.
 
 ### Other hosts
 
@@ -402,6 +402,39 @@ Frontmatter is authoritative. If an agent file sets `model`, `thinking`, `max_tu
 - `inherit_context` applies only to `Agent` tool and nested spawns, including default-mode `@handle` mentions, which spawn through the `Agent` tool. As in Claude Code, where only a fork inherits the conversation, every other spawn starts fresh unless its caller asks: workflow children and scheduled runs never inherit, and an RPC caller opts in with `inheritContext`.
 
 **Provider-safe `model:` resolution.** A bare model pin is resolved only inside the parent model's provider, so `model: gpt-6.1-sol` means “try `gpt-6.1-sol` on whatever provider the parent is using,” never “find this model on any authenticated provider.” Use `provider/modelId` when you intentionally want a different provider. Within the selected provider, matching remains tolerant: `.` and `-` are equivalent in version numbers (`claude-haiku-4.5` ≡ `claude-haiku-4-5`), and a trailing `-YYYYMMDD` date stamp is optional. If the selected provider cannot resolve the pin, an agent-file pin falls back to the parent model; caller-supplied overrides surface a resolution error. Scheduled bare overrides are the exception: if unavailable at fire time, they inherit the parent model. Unavailable qualified scheduled overrides still fail the job. There is no automatic cross-provider fallback. (This is distinct from [Model Scope](#model-scope), which validates the resolved model against `enabledModels`.)
+
+### OpenAI provider speed inheritance
+
+Children, including the off-screen `@handle` conversation clone, read the settings written by the standalone
+[`openai-responses-speed.ts`](https://github.com/AHGGG/my-pi-harness/blob/master/extensions/openai-responses-speed.ts)
+extension before each provider request, including resumed turns. Settings live at
+`<getAgentDir()>/openai-responses-speed.json`; `PI_OPENAI_SPEED_STATE_FILE` can select
+another file (captured when each child extension is registered). No environment
+variables are changed by spawning a child.
+
+- Provider keys match the child's actual provider exactly, not the parent's provider.
+- Only `openai-responses` and `openai-codex-responses` APIs are affected.
+- `fast` requests `service_tier: "priority"`. `ultrafast` requests `"ultrafast"`
+  only for exact, case-insensitive model IDs in `ultrafastModels`; other child
+  models use `fast`. The default list is `gpt-6.1-sol` and `gpt-6-astra`.
+- A missing file or provider entry means `off`, which leaves the payload untouched.
+  Invalid or unreadable settings abort the child request and report an error.
+- The internal speed hook remains active with `isolated: true`, `extensions: false`,
+  extension allowlists and exclusions. It adds no tools or inherited user extensions.
+- The Agent result and conversation viewer show the most recent request's policy,
+  such as `speed: fast (asked ultrafast)`. The widget includes it with Show model on.
+  `list_subagents` includes `speed` and `requestedSpeed` once known.
+  This records the requested tier, not a guarantee that a provider honored it.
+
+State format: `{"version":1,"providers":{"openai":"ultrafast"},"ultrafastModels":["gpt-6.1-sol","gpt-6-astra"]}`.
+Missing `providers` and `ultrafastModels` use their defaults. This package only reads
+the file; use the standalone extension to change settings. Main-session ultrafast
+is not downgraded by this child policy. This extension adds no retry at a
+different tier; Pi's existing provider retry behavior is unchanged.
+
+The policy uses the selected `ctx.model`. Pi 1.5's request hook does not expose
+the final model behind virtual/routed models, so those routes are not covered.
+Ordinary custom providers are supported when `ctx.model` identifies their model.
 
 ### Nested subagents
 
@@ -1119,6 +1152,7 @@ src/
   runtime-status.ts   # Append-only runtime configuration notices and capacity formatting
   nested-tools.ts     # Delegation tools handed to subagents (nested spawn/collect/steer)
   child-context.ts    # AsyncLocalStorage flag marking work done for a child session
+  provider-speed.ts   # Per-request provider speed inheritance and child ultrafast fallback
   abortable.ts        # Race a wait against Esc without cancelling the background child
   group-join.ts       # Group join manager: batched completion notifications with timeout
   completion-delivery.ts # Shared steering delivery and automatic parent continuation

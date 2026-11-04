@@ -73,6 +73,9 @@ export interface AgentCapacitySnapshot {
   queuePosition?: number;
   occupiesSlot: boolean;
   pending: boolean;
+  /** Most recent supported request's policy; absent before a request. */
+  speed?: AgentInvocation["speed"];
+  requestedSpeed?: AgentInvocation["requestedSpeed"];
 }
 
 export interface CapacitySnapshot {
@@ -580,6 +583,10 @@ export class AgentManager {
         queuePosition: queued?.position,
         occupiesSlot: record.chargedPool !== undefined,
         pending,
+        ...(record.invocation?.speed !== undefined && {
+          speed: record.invocation.speed,
+          requestedSpeed: record.invocation.requestedSpeed,
+        }),
       });
     }
     return snapshot;
@@ -955,6 +962,11 @@ export class AgentManager {
       },
       onTurnEnd: options.onTurnEnd,
       onTextDelta: options.onTextDelta,
+      onSpeedChange: selection => {
+        record.invocation ??= {};
+        record.invocation.speed = selection?.effective;
+        record.invocation.requestedSpeed = selection?.requested;
+      },
       onAssistantUsage: (usage) => {
         addUsage(record.lifetimeUsage, usage);
         this.onUsage?.(record, usage);
