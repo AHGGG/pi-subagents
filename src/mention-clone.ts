@@ -157,7 +157,7 @@ export async function runMentionClone(opts: MentionCloneOptions): Promise<Mentio
       // The parent's rendered prompt already contains that section. The public
       // per-run override projects the exact live text while Pi still derives
       // and enforces this clone's Agent-only tool declaration.
-      extensionFactories: [createChildSpeedExtension(undefined, error => { speedError = error; }), pi => {
+      extensionFactories: [createChildSpeedExtension(undefined, error => { speedError = error; }, ctx.sessionManager), pi => {
         pi.on("before_agent_start", () => systemPrompt ? { systemPrompt } : undefined);
       }],
     });

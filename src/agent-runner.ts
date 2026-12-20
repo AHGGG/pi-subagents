@@ -910,7 +910,7 @@ export async function runAgent(
     // allowlist filters them like any other extension. pi's `llama.cpp` built-in is
     // CLI-only (not exported). Fresh factories per spawn: MCP state lives in the closure.
     extensionFactories: [
-      createChildSpeedExtension(options.onSpeedChange, error => { speedState.error = error; }),
+      createChildSpeedExtension(options.onSpeedChange, error => { speedState.error = error; }, ctx.sessionManager),
       { name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
       { name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
       { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },

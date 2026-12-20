@@ -405,33 +405,29 @@ Frontmatter is authoritative. If an agent file sets `model`, `thinking`, `max_tu
 
 ### OpenAI provider speed inheritance
 
-Children, including the off-screen `@handle` conversation clone, read the settings written by the standalone
-[`openai-responses-speed.ts`](https://github.com/AHGGG/my-pi-harness/blob/master/extensions/openai-responses-speed.ts)
-extension before each provider request, including resumed turns. Settings live at
-`<getAgentDir()>/openai-responses-speed.json`; `PI_OPENAI_SPEED_STATE_FILE` can select
-another file (captured when each child extension is registered). No environment
-variables are changed by spawning a child.
+Before each request, children (including isolated agents, resumed turns and the
+off-screen `@handle` clone) use the parent session's speed settings from the
+[standalone /speed extension](https://github.com/AHGGG/my-pi-harness/blob/master/docs/speed.md).
+An unrelated terminal changing the defaults does not change a pinned session.
+Without a parent snapshot, the hook reads `<getAgentDir()>/openai-responses-speed.json`
+or the file named by `PI_OPENAI_SPEED_STATE_FILE`. It never changes process environment variables.
 
-- Provider keys match the child's actual provider exactly, not the parent's provider.
-- Only `openai-responses` and `openai-codex-responses` APIs are affected.
-- `fast` requests `service_tier: "priority"`. `ultrafast` requests `"ultrafast"`
-  only for exact, case-insensitive model IDs in `ultrafastModels`; other child
-  models use `fast`. The default list is `gpt-6.2-sol`, `gpt-6.1-sol`, and `gpt-6-astra`.
-- A missing file or provider entry means `off`, which leaves the payload untouched.
-  Invalid or unreadable settings abort the child request and report an error.
-- The internal speed hook remains active with `isolated: true`, `extensions: false`,
-  extension allowlists and exclusions. It adds no tools or inherited user extensions.
-- The Agent result and conversation viewer show the most recent request's policy,
-  such as `speed: fast (asked ultrafast)`. The widget includes it with Show model on.
-  `list_subagents` includes `speed` and `requestedSpeed` once known.
-  This records the requested tier, not a guarantee that a provider honored it.
-
-State format: `{"version":1,"providers":{"openai":"ultrafast"},"ultrafastModels":["gpt-6.2-sol","gpt-6.1-sol","gpt-6-astra"]}`.
-Missing `providers` and `ultrafastModels` use their defaults. If an existing list
-predates GPT-6.2 Sol, add `gpt-6.2-sol` or remove the field to use the updated defaults.
-This package only reads the file; use the standalone extension to change settings. Main-session ultrafast
-is not downgraded by this child policy. This extension adds no retry at a
-different tier; Pi's existing provider retry behavior is unchanged.
+- Each child uses its **actual** provider and model. The same provider and model
+  get the same tier as the parent. Other providers use their own settings.
+- Only `openai-responses` and `openai-codex-responses` are affected. Off (or an
+  unset provider) leaves the payload alone. Fast requests `priority`. Ultrafast
+  requests `ultrafast` for covered models and `priority` for the rest.
+- Version 1 settings may include `ultrafastPlans` keyed by provider. `pro-200`
+  covers GPT-6.2 Sol. `pro-500` adds GPT-6.2 Astra, GPT-6.1 Sol and GPT-6 Astra.
+  `custom` and providers without a preset use the shared `ultrafastModels` list
+  (default: `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-astra`). Model IDs match exactly,
+  ignoring case. These are user choices, not account or billing checks.
+- The internal hook remains active with `isolated: true`, `extensions: false`,
+  allowlists and exclusions. It adds no tools or inherited user extensions.
+  Invalid settings abort the request. It does not retry at a different tier.
+- The Agent result, conversation viewer and Show model widget show the last
+  request policy, e.g. `speed: fast (asked ultrafast)`. `list_subagents` includes
+  `speed` and `requestedSpeed` once known. These do not prove provider acceptance.
 
 The policy uses the selected `ctx.model`. Pi 1.5's request hook does not expose
 the final model behind virtual/routed models, so those routes are not covered.
@@ -1153,7 +1149,7 @@ src/
   runtime-status.ts   # Append-only runtime configuration notices and capacity formatting
   nested-tools.ts     # Delegation tools handed to subagents (nested spawn/collect/steer)
   child-context.ts    # AsyncLocalStorage flag marking work done for a child session
-  provider-speed.ts   # Per-request provider speed inheritance and child ultrafast fallback
+  provider-speed.ts   # Parent speed settings and per-model Ultrafast fallback
   abortable.ts        # Race a wait against Esc without cancelling the background child
   group-join.ts       # Group join manager: batched completion notifications with timeout
   completion-delivery.ts # Shared steering delivery and automatic parent continuation
