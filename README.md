@@ -416,7 +416,7 @@ variables are changed by spawning a child.
 - Only `openai-responses` and `openai-codex-responses` APIs are affected.
 - `fast` requests `service_tier: "priority"`. `ultrafast` requests `"ultrafast"`
   only for exact, case-insensitive model IDs in `ultrafastModels`; other child
-  models use `fast`. The default list is `gpt-6.1-sol` and `gpt-6-astra`.
+  models use `fast`. The default list is `gpt-6.2-sol`, `gpt-6.1-sol`, and `gpt-6-astra`.
 - A missing file or provider entry means `off`, which leaves the payload untouched.
   Invalid or unreadable settings abort the child request and report an error.
 - The internal speed hook remains active with `isolated: true`, `extensions: false`,
@@ -426,9 +426,10 @@ variables are changed by spawning a child.
   `list_subagents` includes `speed` and `requestedSpeed` once known.
   This records the requested tier, not a guarantee that a provider honored it.
 
-State format: `{"version":1,"providers":{"openai":"ultrafast"},"ultrafastModels":["gpt-6.1-sol","gpt-6-astra"]}`.
-Missing `providers` and `ultrafastModels` use their defaults. This package only reads
-the file; use the standalone extension to change settings. Main-session ultrafast
+State format: `{"version":1,"providers":{"openai":"ultrafast"},"ultrafastModels":["gpt-6.2-sol","gpt-6.1-sol","gpt-6-astra"]}`.
+Missing `providers` and `ultrafastModels` use their defaults. If an existing list
+predates GPT-6.2 Sol, add `gpt-6.2-sol` or remove the field to use the updated defaults.
+This package only reads the file; use the standalone extension to change settings. Main-session ultrafast
 is not downgraded by this child policy. This extension adds no retry at a
 different tier; Pi's existing provider retry behavior is unchanged.
 

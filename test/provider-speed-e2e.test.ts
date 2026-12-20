@@ -125,15 +125,15 @@ describe("child speed through real SDK and local HTTP", () => {
     expect(result.failure).toMatch(/speed|state|JSON/i);
   });
 
-  it("applies ultrafast to Codex SSE requests and aborts invalid state before transport", async () => {
+  it("applies default GPT-6.2 Sol Ultrafast eligibility to Codex SSE and aborts invalid state", async () => {
     writeFileSync(join(dir, "settings.json"), JSON.stringify({ transport: "sse" }));
-    save({ custom: "ultrafast" });
-    const result = await run("custom", "gpt-6-astra", false, "openai-codex-responses");
+    writeFileSync(state, JSON.stringify({ version: 1, providers: { openai: "ultrafast" } }));
+    const result = await run("openai", "gpt-6.2-sol", false, "openai-codex-responses");
     expect(result.failure).toBeUndefined();
     expect(requests).toHaveLength(1);
     expect(requests[0].service_tier).toBe("ultrafast");
     writeFileSync(state, "broken");
-    const rejected = await run("custom", "gpt-6-astra", false, "openai-codex-responses");
+    const rejected = await run("openai", "gpt-6.2-sol", false, "openai-codex-responses");
     expect(rejected.failure).toMatch(/speed|state|JSON/i);
     expect(requests).toHaveLength(1);
   });

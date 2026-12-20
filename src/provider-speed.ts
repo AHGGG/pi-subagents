@@ -13,7 +13,7 @@ export interface ChildSpeedSelection {
 }
 
 export const CHILD_SPEED_EXTENSION_NAME = "pi-subagents-provider-speed";
-const DEFAULT_ULTRAFAST_MODELS = ["gpt-6.1-sol", "gpt-6-astra"];
+const DEFAULT_ULTRAFAST_MODELS = ["gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-astra"];
 
 function readState(path: string): { providers: Record<string, ProviderSpeed>; ultrafastModels: string[] } {
   let raw: string;
